@@ -1,6 +1,6 @@
-## WebSocket Server for Lua
+[![BuyMeACoffee](https://img.shields.io/badge/BuyMeA-Coffee-tan.svg)](https://buymeacoffee.com/thenumbernine)<br>
 
-[![Donate via Stripe](https://img.shields.io/badge/Donate-Stripe-green.svg)](https://buy.stripe.com/00gbJZ0OdcNs9zi288)<br>
+## WebSocket Server for Lua
 
 Uses the following:
 
@@ -11,13 +11,13 @@ Uses the following:
 - my Lua ext library
 - my ThreadManager library
 
-Timer is currently based on gettimeofday, which is loaded via LuaJIT's FFI, 
+Timer is currently based on gettimeofday, which is loaded via LuaJIT's FFI,
 but if you wish to use non-FFI Lua you can use the `l_gettimeofday` lua binding function
 (or even `os.clock` or `os.time` if you don't mind the resolution).
 
 Also provides an AJAX fallback, but some specific client code must be used with this.
 
-To recieve messages, override the Server class 
+To recieve messages, override the Server class
 Ex:
 ``` Lua
 local MyServer = class(require 'websocket.server')
