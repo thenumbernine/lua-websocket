@@ -48,19 +48,19 @@ end
 -- private
 function WebSocketConn:readFrameCoroutine_DecodeData()
 	local sizeByte = coroutine.yield()
-	local useMask = bit.band(sizeByte, 0x80) ~= 0
-	local size = bit.band(sizeByte, 0x7f)
+	local useMask = sizeByte & 0x80 ~= 0
+	local size = sizeByte & 0x7f
 	if size == 127 then
 		size = 0
 		for i=1,8 do
-			size = bit.lshift(size, 8)
-			size = bit.bor(size, coroutine.yield())	-- are lua bit ops 64 bit?  well, bit32 is not for sure.
+			size = size << 8
+			size = size | coroutine.yield()	-- are lua bit ops 64 bit?  well, bit32 is not for sure.
 		end
 	elseif size == 126 then
 		size = 0
 		for i=1,2 do
-			size = bit.lshift(size, 8)
-			size = bit.bor(size, coroutine.yield())
+			size = size << 8
+			size = size | coroutine.yield()
 		end
 	end
 
@@ -73,7 +73,7 @@ function WebSocketConn:readFrameCoroutine_DecodeData()
 
 		local decoded = table()
 		for i=1,size do
-			decoded[i] = string.char(bit.bxor(mask[(i-1)%4+1], coroutine.yield()))
+			decoded[i] = string.char(mask[(i-1)%4+1] ~ coroutine.yield())
 		end
 		return decoded:concat()
 	end
@@ -94,11 +94,11 @@ function WebSocketConn:readFrameCoroutine()
 	do
 		-- this is blocking ...
 		local op = coroutine.yield()
-		local fin = bit.band(op, 0x80) ~= 0
-		local reserved1 = bit.band(op, 0x40) ~= 0
-		local reserved2 = bit.band(op, 0x20) ~= 0
-		local reserved3 = bit.band(op, 0x10) ~= 0
-		local opcode = bit.band(op, 0xf)
+		local fin = op & 0x80 ~= 0
+		local reserved1 = op & 0x40 ~= 0
+		local reserved2 = op & 0x20 ~= 0
+		local reserved3 = op & 0x10 ~= 0
+		local opcode = op & 0xf
 		assert(not reserved1)
 		assert(not reserved2)
 		assert(not reserved3)
@@ -177,10 +177,7 @@ function WebSocketConn:send(msg, opcode)
 	local nmsg = #msg
 --DEBUG:print('send',nmsg,msg)
 	if nmsg < 126 then
-		local data = string.char(
-			bit.bor(0x80, opcode),
-			nmsg)
-			.. msg
+		local data = string.char(0x80 | opcode, nmsg) .. msg
 		assert(#data == 2 + nmsg)
 
 		self.server:send(self.socket, data)
@@ -194,7 +191,7 @@ function WebSocketConn:send(msg, opcode)
 			if start + len >= nmsg then len = nmsg - start end
 			local headerbyte = fragopcode
 			if start + len == nmsg then
-				headerbyte = bit.bor(headerbyte, 0x80)
+				headerbyte = headerbyte | 0x80
 			end
 --DEBUG:print('sending header '..headerbyte..' len '..len)
 			local data
@@ -210,8 +207,8 @@ function WebSocketConn:send(msg, opcode)
 				data = string.char(
 					headerbyte,
 					126,
-					bit.band(bit.rshift(len, 8), 0xff),
-					bit.band(len, 0xff))
+					(len >> 8) & 0xff,
+					len & 0xff)
 					.. msg:sub(start+1, start+len)
 				assert(#data == 4 + len)
 				self.server:send(self.socket, data)
@@ -221,10 +218,10 @@ function WebSocketConn:send(msg, opcode)
 
 	elseif nmsg < 65536 then
 		local data = string.char(
-			bit.bor(0x80, opcode),
+			0x80 | opcode,
 			126,
-			bit.band(bit.rshift(nmsg, 8), 0xff),
-			bit.band(nmsg, 0xff))
+			(nmsg >> 8) & 0xff,
+			nmsg & 0xff)
 			.. msg
 		assert(#data == 4 + nmsg)
 
@@ -236,21 +233,21 @@ function WebSocketConn:send(msg, opcode)
 		-- but when I use tls / Chrome doesn't seem to receive
 --DEBUG:print('sending large websocket frame of size', nmsg)
 		local data = string.char(
-			bit.bor(0x80, opcode),
+			0x80 | opcode,
 			127,
 --[[ luaresty's websockets limit size at 2gb ...
-			bit.band(0xff, bit.rshift(nmsg, 56)),
-			bit.band(0xff, bit.rshift(nmsg, 48)),
-			bit.band(0xff, bit.rshift(nmsg, 40)),
-			bit.band(0xff, bit.rshift(nmsg, 32)),
+			0xff & (nmsg >> 56),
+			0xff & (nmsg >> 48),
+			0xff & (nmsg >> 40),
+			0xff & (nmsg >> 32),
 --]]
 -- [[
 			0,0,0,0,
 --]]
-			bit.band(0xff, bit.rshift(nmsg, 24)),
-			bit.band(0xff, bit.rshift(nmsg, 16)),
-			bit.band(0xff, bit.rshift(nmsg, 8)),
-			bit.band(0xff, nmsg))
+			0xff & (nmsg >> 24),
+			0xff & (nmsg >> 16),
+			0xff & (nmsg >> 8),
+			0xff & nmsg)
 			.. msg
 		assert(#data == 10 + nmsg)
 		self.server:send(self.socket, data)

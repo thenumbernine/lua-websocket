@@ -263,8 +263,8 @@ end
 local function be32ToStr(n)
 	local s = ''
 	for i=1,4 do
-		s = string.char(bit.band(n, 0xff)) .. s
-		n = bit.rshift(n, 8)
+		s = string.char((n & 0xff)) .. s
+		n = n >> 8
 	end
 	return s
 end
